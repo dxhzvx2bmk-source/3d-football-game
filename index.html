@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚽ 3D Football - Super Soccer Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap');
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Press Start 2P', system-ui, -apple-system, sans-serif;
+            color: white;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .ui-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.75);
+            border: 4px solid #fff;
+            border-image: linear-gradient(#fff, #0ff) 1;
+            padding: 12px 20px;
+            pointer-events: auto;
+            box-shadow: 0 0 0 4px #000;
+        }
+        
+        #top-bar {
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            padding: 10px 30px;
+        }
+        
+        #score {
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px #0ff;
+            min-width: 160px;
+            text-align: center;
+        }
+        
+        #timer {
+            font-size: 22px;
+            background: #000;
+            padding: 6px 18px;
+            border: 3px solid #0ff;
+            color: #0ff;
+        }
+        
+        #instructions {
+            bottom: 20px;
+            left: 20px;
+            max-width: 320px;
+            font-size: 13px;
+            line-height: 1.5;
+            border-color: #0ff;
+        }
+        
+        #instructions h3 {
+            margin: 0 0 8px 0;
+            color: #0ff;
+            font-size: 14px;
+        }
+        
+        #message {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 42px;
+            font-weight: bold;
+            text-align: center;
+            text-shadow: 0 0 20px #ff0, 4px 4px 0 #000;
+            background: rgba(0,0,0,0.6);
+            padding: 20px 60px;
+            border: 6px solid #ff0;
+            display: none;
+            pointer-events: none;
+            z-index: 20;
+        }
+        
+        #restart-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 28px;
+            font-size: 16px;
+            background: #ff4500;
+            color: white;
+            border: 4px solid #fff;
+            cursor: pointer;
+            font-family: 'Press Start 2P', sans-serif;
+            transition: all 0.1s;
+            pointer-events: auto;
+        }
+        
+        #restart-btn:hover {
+            background: #ff8c00;
+            transform: scale(1.05);
+        }
+        
+        #final-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            border: 6px solid #0ff;
+            padding: 40px 60px;
+            text-align: center;
+            display: none;
+            z-index: 30;
+            pointer-events: auto;
+        }
+        
+        .neon-text {
+            text-shadow: 0 0 10px #0ff,
+                        0 0 20px #0ff;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        .controls-hint {
+            font-size: 11px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Three.js canvas will be appended here by JS -->
+        
+        <div id="ui-overlay">
+            <!-- Top Bar -->
+            <div id="top-bar" class="ui-panel">
+                <div>
+                    <div style="font-size:12px; opacity:0.7; text-align:center;">BLUE</div>
+                    <div id="score" class="neon-text">0 - 0</div>
+                </div>
+                <div id="timer">3:00</div>
+                <div>
+                    <div style="font-size:12px; opacity:0.7; text-align:center;">RED (AI)</div>
+                    <div id="score-ai" class="neon-text" style="font-size:28px; text-align:center;">0</div>
+                </div>
+            </div>
+            
+            <!-- Instructions -->
+            <div id="instructions" class="ui-panel">
+                <h3>⚽ CONTROLS</h3>
+                <div class="controls-hint">
+                    <strong>WASD / Arrows</strong> — Move your player<br>
+                    <strong>SPACE</strong> or <strong>CLICK</strong> — Kick the ball (when close)<br>
+                    <strong>Camera</strong> automatically follows you<br><br>
+                    <span style="color:#0ff">Score by kicking into the RED goal (far end)</span>
+                </div>
+            </div>
+            
+            <!-- Restart Button -->
+            <button id="restart-btn">RESTART GAME</button>
+            
+            <!-- Goal / Message popup -->
+            <div id="message"></div>
+            
+            <!-- Final screen -->
+            <div id="final-screen" class="ui-panel">
+                <h2 id="final-title" style="margin:0 0 15px 0; font-size:28px;">TIME'S UP!</h2>
+                <div id="final-score" style="font-size:42px; margin:15px 0; color:#0ff;"></div>
+                <div id="final-result" style="font-size:24px; margin-bottom:25px;"></div>
+                <button onclick="restartGame()" style="padding:14px 40px; font-size:18px; background:#0ff; color:#000; border:4px solid #fff; cursor:pointer; font-family:'Press Start 2P',sans-serif;">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script>
+        // ==================== 3D FOOTBALL GAME ====================
+        let scene, camera, renderer;
+        let player, ball, aiPlayer;
+        let field, goalAI, goalPlayer;
+        let keys = {};
+        let ballVelocity = new THREE.Vector3();
+        let scorePlayer = 0;
+        let scoreAI = 0;
+        let gameTime = 180; // 3 minutes
+        let lastTimerUpdate = Date.now();
+        let gameRunning = true;
+        let audioCtx;
+
+        const FIELD_LENGTH = 120;
+        const FIELD_WIDTH = 70;
+        const HALF_LENGTH = FIELD_LENGTH / 2;
+        const HALF_WIDTH = FIELD_WIDTH / 2;
+
+        function init() {
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: false,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a3c6e);
+            scene.fog = new THREE.Fog(0x1a3c6e, 90, 280);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.5, 500);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+            scene.add(ambientLight);
+
+            const hemiLight = new THREE.HemisphereLight(0x88ccff, 0x334422, 0.6);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            dirLight.position.set(60, 120, 40);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 10;
+            dirLight.shadow.camera.far = 300;
+            dirLight.shadow.camera.left = -80;
+            dirLight.shadow.camera.right = 80;
+            dirLight.shadow.camera.top = 80;
+            dirLight.shadow.camera.bottom = -80;
+            scene.add(dirLight);
+
+            // ========== FIELD ==========
+            const fieldGeo = new THREE.PlaneGeometry(FIELD_LENGTH, FIELD_WIDTH);
+            const fieldMat = new THREE.MeshLambertMaterial({ 
+                color: 0x2e8b57,
+                flatShading: false
+            });
+            field = new THREE.Mesh(fieldGeo, fieldMat);
+            field.rotation.x = -Math.PI / 2;
+            field.position.y = 0.05;
+            field.receiveShadow = true;
+            scene.add(field);
+
+            // Field lines material
+            const lineMat = new THREE.LineBasicMaterial({ 
+                color: 0xffffff, 
+                linewidth: 2 
+            });
+
+            // Outer boundary lines
+            const boundaryPoints = [
+                new THREE.Vector3(-HALF_LENGTH, 0.1, -HALF_WIDTH),
+                new THREE.Vector3(HALF_LENGTH, 0.1, -HALF_WIDTH),
+                new THREE.Vector3(HALF_LENGTH, 0.1, HALF_WIDTH),
+                new THREE.Vector3(-HALF_LENGTH, 0.1, HALF_WIDTH),
+                new THREE.Vector3(-HALF_LENGTH, 0.1, -HALF_WIDTH)
+            ];
+            const boundaryGeo = new THREE.BufferGeometry().setFromPoints(boundaryPoints);
+            scene.add(new THREE.Line(boundaryGeo, lineMat));
+
+            // Center line
+            const centerLineGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0.1, -HALF_WIDTH),
+                new THREE.Vector3(0, 0.1, HALF_WIDTH)
+            ]);
+            scene.add(new THREE.Line(centerLineGeo, lineMat));
+
+            // Center circle
+            const circlePoints = [];
+            const circleRadius = 14;
+            for (let i = 0; i <= 48; i++) {
+                const angle = (i / 48) * Math.PI * 2;
+                circlePoints.push(new THREE.Vector3(
+                    Math.sin(angle) * circleRadius,
+                    0.1,
+                    Math.cos(angle) * circleRadius
+                ));
+            }
+            const circleGeo = new THREE.BufferGeometry().setFromPoints(circlePoints);
+            scene.add(new THREE.Line(circleGeo, lineMat));
+
+            // Penalty areas (scaled)
+            function addPenaltyBox(zSign) {
+                const boxZ = zSign * (HALF_WIDTH - 18);
+                const boxWidth = 22;
+                
+                // Front line of box
+                const frontPoints = [
+                    new THREE.Vector3(-boxWidth, 0.1, boxZ),
+                    new THREE.Vector3(boxWidth, 0.1, boxZ)
+                ];
+                scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(frontPoints), lineMat));
+                
+                // Side lines
+                const leftSide = [
+                    new THREE.Vector3(-boxWidth, 0.1, zSign * HALF_WIDTH),
+                    new THREE.Vector3(-boxWidth, 0.1, boxZ)
+                ];
+                scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftSide), lineMat));
+                
+                const rightSide = [
+                    new THREE.Vector3(boxWidth, 0.1, zSign * HALF_WIDTH),
+                    new THREE.Vector3(boxWidth, 0.1, boxZ)
+                ];
+                scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightSide), lineMat));
+            }
+            addPenaltyBox(1);   // AI side
+            addPenaltyBox(-1);  // Player side
+
+            // ========== GOALS ==========
+            function createGoal(x, z, rotY, isPlayerGoal) {
+                const group = new THREE.Group();
+                const postColor = 0xffffff;
+                const postMat = new THREE.MeshLambertMaterial({ color: postColor });
+                
+                const goalWidth = 9.5;
+                const goalHeight = 3.2;
+                const postRadius = 0.45;
+
+                // Posts
+                const postGeo = new THREE.CylinderGeometry(postRadius, postRadius, goalHeight, 8);
+                
+                const leftPost = new THREE.Mesh(postGeo, postMat);
+                leftPost.position.set(-goalWidth/2, goalHeight/2, 0);
+                leftPost.castShadow = true;
+                group.add(leftPost);
+                
+                const rightPost = leftPost.clone();
+                rightPost.position.x = goalWidth/2;
+                group.add(rightPost);
+                
+                // Crossbar
+                const crossbarGeo = new THREE.CylinderGeometry(postRadius, postRadius, goalWidth + 0.4, 8);
+                const crossbar = new THREE.Mesh(crossbarGeo, postMat);
+                crossbar.rotation.z = Math.PI / 2;
+                crossbar.position.set(0, goalHeight, 0);
+                crossbar.castShadow = true;
+                group.add(crossbar);
+                
+                // Net (simple plane)
+                const netMat = new THREE.MeshLambertMaterial({ 
+                    color: 0xcccccc, 
+                    transparent: true, 
+                    opacity: 0.35,
+                    side: THREE.DoubleSide 
+                });
+                const netGeo = new THREE.PlaneGeometry(goalWidth + 1, goalHeight + 0.5);
+                const net = new THREE.Mesh(netGeo, netMat);
+                net.position.set(0, goalHeight / 2 + 0.1, -1.2);
+                group.add(net);
+                
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+                
+                // Goal line marker
+                const goalLineMat = new THREE.LineBasicMaterial({ color: 0xffcc00, linewidth: 3 });
+                const goalLinePoints = [
+                    new THREE.Vector3(-goalWidth/2 - 1, 0.1, 0),
+                    new THREE.Vector3(goalWidth/2 + 1, 0.1, 0)
+                ];
+                const goalLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(goalLinePoints), goalLineMat);
+                group.add(goalLine);
+                
+                return group;
+            }
+            
+            // AI Goal (far end - player scores here)
+            goalAI = createGoal(0, HALF_WIDTH - 1.5, Math.PI, false);
+            scene.add(goalAI);
+            
+            // Player Goal (near end - AI scores here)
+            goalPlayer = createGoal(0, -HALF_WIDTH + 1.5, 0, true);
+            scene.add(goalPlayer);
+
+            // ========== STADIUM / STANDS ==========
+            const standMat = new THREE.MeshLambertMaterial({ color: 0x334466 });
+            const standMat2 = new THREE.MeshLambertMaterial({ color: 0x553322 });
+            
+            // Long sides
+            for (let i = -50; i <= 50; i += 18) {
+                // Left stand
+                const s1 = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 4), standMat);
+                s1.position.set(i, 4.5, HALF_WIDTH + 6);
+                s1.castShadow = true;
+                scene.add(s1);
+                
+                // Right stand
+                const s2 = new THREE.Mesh(new THREE.BoxGeometry(12, 9, 4), standMat2);
+                s2.position.set(i, 4.5, -HALF_WIDTH - 6);
+                s2.castShadow = true;
+                scene.add(s2);
+            }
+            
+            // Short ends (behind goals)
+            for (let i = -25; i <= 25; i += 16) {
+                const s3 = new THREE.Mesh(new THREE.BoxGeometry(4, 10, 11), standMat);
+                s3.position.set(HALF_LENGTH + 7, 5, i);
+                s3.castShadow = true;
+                scene.add(s3);
+                
+                const s4 = new THREE.Mesh(new THREE.BoxGeometry(4, 10, 11), standMat2);
+                s4.position.set(-HALF_LENGTH - 7, 5, i);
+                s4.castShadow = true;
+                scene.add(s4);
+            }
+
+            // ========== PLAYERS ==========
+            function createPlayer(color, startPos, isAI = false) {
+                const group = new THREE.Group();
+                
+                // Body
+                const bodyGeo = new THREE.CylinderGeometry(1.15, 1.0, 2.8, 8);
+                const bodyMat = new THREE.MeshLambertMaterial({ color: color });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 1.6;
+                body.castShadow = true;
+                group.add(body);
+                
+                // Head
+                const headGeo = new THREE.SphereGeometry(0.85, 16, 16);
+                const headMat = new THREE.MeshLambertMaterial({ color: 0xffd4a3 });
+                const head = new THREE.Mesh(headGeo, headMat);
+                head.position.y = 3.9;
+                head.castShadow = true;
+                group.add(head);
+                
+                // Legs
+                const legGeo = new THREE.CylinderGeometry(0.38, 0.32, 1.6, 6);
+                const legMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+                
+                const leftLeg = new THREE.Mesh(legGeo, legMat);
+                leftLeg.position.set(-0.55, 0.8, 0);
+                leftLeg.castShadow = true;
+                group.add(leftLeg);
+                
+                const rightLeg = leftLeg.clone();
+                rightLeg.position.x = 0.55;
+                group.add(rightLeg);
+                
+                // Arms
+                const armGeo = new THREE.CylinderGeometry(0.32, 0.28, 1.9, 6);
+                const armMat = new THREE.MeshLambertMaterial({ color: color });
+                
+                const leftArm = new THREE.Mesh(armGeo, armMat);
+                leftArm.position.set(-1.35, 2.6, 0);
+                leftArm.rotation.z = 0.6;
+                leftArm.castShadow = true;
+                group.add(leftArm);
+                
+                const rightArm = leftArm.clone();
+                rightArm.position.x = 1.35;
+                rightArm.rotation.z = -0.6;
+                group.add(rightArm);
+                
+                group.position.copy(startPos);
+                group.userData.isAI = isAI;
+                group.userData.velocity = new THREE.Vector3();
+                
+                return group;
+            }
+            
+            // Player (Blue)
+            player = createPlayer(0x1e90ff, new THREE.Vector3(0, 0, -18));
+            scene.add(player);
+            
+            // AI (Red)
+            aiPlayer = createPlayer(0xff4500, new THREE.Vector3(0, 0, 18), true);
+            scene.add(aiPlayer);
+
+            // ========== BALL ==========
+            const ballGeo = new THREE.SphereGeometry(1.15, 32, 32);
+            const ballMat = new THREE.MeshLambertMaterial({ 
+                color: 0xffffff,
+                shininess: 30
+            });
+            ball = new THREE.Mesh(ballGeo, ballMat);
+            ball.position.set(0, 1.15, 0);
+            ball.castShadow = true;
+            scene.add(ball);
+            
+            // Ball detail line (equator)
+            const equatorPoints = [];
+            for (let i = 0; i <= 32; i++) {
+                const a = (i / 32) * Math.PI * 2;
+                equatorPoints.push(new THREE.Vector3(
+                    Math.cos(a) * 1.16,
+                    1.15,
+                    Math.sin(a) * 1.16
+                ));
+            }
+            const equatorGeo = new THREE.BufferGeometry().setFromPoints(equatorPoints);
+            const equatorLine = new THREE.Line(equatorGeo, new THREE.LineBasicMaterial({ color: 0x222222, linewidth: 2 }));
+            ball.add(equatorLine);
+
+            // Initial camera position
+            camera.position.set(0, 48, -72);
+            camera.lookAt(0, 8, 0);
+
+            // Event listeners
+            setupControls();
+            
+            // Start game loop
+            animate();
+            
+            // Initial UI
+            updateScore();
+            updateTimerDisplay();
+            
+            // Welcome message
+            setTimeout(() => {
+                if (gameRunning) {
+                    showTemporaryMessage("KICK OFF!", 1400);
+                }
+            }, 600);
+        }
+
+        function setupControls() {
+            // Keyboard
+            window.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+                if (e.key === ' ' && gameRunning) {
+                    e.preventDefault();
+                    kickBall();
+                }
+            });
+            
+            window.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+            
+            // Click to kick
+            renderer.domElement.addEventListener('click', () => {
+                if (gameRunning) kickBall();
+            });
+            
+            // Restart button
+            document.getElementById('restart-btn').addEventListener('click', restartGame);
+            
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            
+            // Prevent context menu on right click
+            renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+
+        function updatePlayer() {
+            if (!gameRunning || !player) return;
+            
+            const moveSpeed = 0.95;
+            let moveX = 0;
+            let moveZ = 0;
+            
+            if (keys['w'] || keys['arrowup']) moveZ += moveSpeed;
+            if (keys['s'] || keys['arrowdown']) moveZ -= moveSpeed;
+            if (keys['a'] || keys['arrowleft']) moveX -= moveSpeed;
+            if (keys['d'] || keys['arrowright']) moveX += moveSpeed;
+            
+            if (moveX !== 0 || moveZ !== 0) {
+                // Normalize diagonal movement
+                const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
+                moveX = (moveX / len) * moveSpeed;
+                moveZ = (moveZ / len) * moveSpeed;
+                
+                player.position.x += moveX;
+                player.position.z += moveZ;
+                
+                // Face movement direction
+                player.rotation.y = Math.atan2(moveX, moveZ);
+            }
+            
+            // Keep on field
+            player.position.x = Math.max(-HALF_LENGTH + 2, Math.min(HALF_LENGTH - 2, player.position.x));
+            player.position.z = Math.max(-HALF_WIDTH + 2, Math.min(HALF_WIDTH - 2, player.position.z));
+            player.position.y = 0;
+        }
+
+        function updateAI() {
+            if (!gameRunning || !aiPlayer || !ball) return;
+            
+            const aiSpeed = 0.72;
+            const dx = ball.position.x - aiPlayer.position.x;
+            const dz = ball.position.z - aiPlayer.position.z;
+            const dist = Math.sqrt(dx * dx + dz * dz) || 1;
+            
+            // Move towards ball
+            if (dist > 2.5) {
+                aiPlayer.position.x += (dx / dist) * aiSpeed;
+                aiPlayer.position.z += (dz / dist) * aiSpeed;
+                
+                // Face direction of movement
+                aiPlayer.rotation.y = Math.atan2(dx, dz);
+            }
+            
+            // Keep in bounds
+            aiPlayer.position.x = Math.max(-HALF_LENGTH + 2, Math.min(HALF_LENGTH - 2, aiPlayer.position.x));
+            aiPlayer.position.z = Math.max(-HALF_WIDTH + 2, Math.min(HALF_WIDTH - 2, aiPlayer.position.z));
+            aiPlayer.position.y = 0;
+            
+            // AI kick logic - try to score
+            const kickRange = 5.8;
+            if (dist < kickRange && Math.random() < 0.035) {
+                // Aim roughly at player goal (negative Z)
+                const targetX = (Math.random() - 0.5) * 7;
+                const targetZ = -HALF_WIDTH + 3;
+                
+                const kdx = targetX - ball.position.x;
+                const kdz = targetZ - ball.position.z;
+                const kdist = Math.sqrt(kdx * kdx + kdz * kdz) || 1;
+                
+                const kickPower = 3.8 + Math.random() * 1.2;
+                
+                ballVelocity.x = (kdx / kdist) * kickPower;
+                ballVelocity.z = (kdz / kdist) * kickPower;
+                ballVelocity.y = 1.6 + Math.random() * 0.8;
+                
+                playKickSound(0.6);
+            }
+        }
+
+        function updateBallPhysics() {
+            if (!ball || !gameRunning) return;
+            
+            // Apply velocity
+            ball.position.x += ballVelocity.x;
+            ball.position.z += ballVelocity.z;
+            ball.position.y += ballVelocity.y;
+            
+            // Friction
+            ballVelocity.x *= 0.982;
+            ballVelocity.z *= 0.982;
+            
+            // Gravity + bounce
+            ballVelocity.y -= 0.065;
+            
+            // Ground collision
+            if (ball.position.y < 1.15) {
+                ball.position.y = 1.15;
+                if (ballVelocity.y < 0) {
+                    ballVelocity.y = -ballVelocity.y * 0.65;
+                    if (Math.abs(ballVelocity.y) < 0.12) {
+                        ballVelocity.y = 0;
+                    }
+                }
+            }
+            
+            // Field boundaries (bounce)
+            const bounce = 0.82;
+            if (ball.position.x > HALF_LENGTH - 1.5) {
+                ball.position.x = HALF_LENGTH - 1.5;
+                ballVelocity.x = -ballVelocity.x * bounce;
+            }
+            if (ball.position.x < -HALF_LENGTH + 1.5) {
+                ball.position.x = -HALF_LENGTH + 1.5;
+                ballVelocity.x = -ballVelocity.x * bounce;
+            }
+            if (ball.position.z > HALF_WIDTH - 1.5) {
+                ball.position.z = HALF_WIDTH - 1.5;
+                ballVelocity.z = -ballVelocity.z * bounce;
+            }
+            if (ball.position.z < -HALF_WIDTH + 1.5) {
+                ball.position.z = -HALF_WIDTH + 1.5;
+                ballVelocity.z = -ballVelocity.z * bounce;
+            }
+            
+            // Player collision (bump)
+            const pDist = player.position.distanceTo(ball.position);
+            if (pDist < 3.4) {
+                const push = ball.position.clone().sub(player.position).normalize();
+                ballVelocity.add(push.multiplyScalar(1.8));
+                // Small upward pop
+                if (ballVelocity.y < 0.3) ballVelocity.y = 0.6;
+            }
+            
+            // AI collision
+            const aiDist = aiPlayer.position.distanceTo(ball.position);
+            if (aiDist < 3.4) {
+                const push = ball.position.clone().sub(aiPlayer.position).normalize();
+                ballVelocity.add(push.multiplyScalar(1.5));
+                if (ballVelocity.y < 0.2) ballVelocity.y = 0.5;
+            }
+            
+            // Goal detection
+            checkGoals();
+        }
+
+        function checkGoals() {
+            const goalDepth = 4.5;
+            
+            // Player scores in AI goal (far end +Z)
+            if (ball.position.z > HALF_WIDTH - goalDepth && 
+                Math.abs(ball.position.x) < 5.2 && 
+                ball.position.y < 5) {
+                
+                scorePlayer++;
+                updateScore();
+                showGoalMessage("GOAL! BLUE SCORES!", "#1e90ff");
+                playGoalSound();
+                resetAfterGoal(true);
+            }
+            
+            // AI scores in player goal (near end -Z)
+            if (ball.position.z < -HALF_WIDTH + goalDepth && 
+                Math.abs(ball.position.x) < 5.2 && 
+                ball.position.y < 5) {
+                
+                scoreAI++;
+                updateScore();
+                showGoalMessage("AI SCORES!", "#ff4500");
+                playGoalSound(true);
+                resetAfterGoal(false);
+            }
+        }
+
+        function kickBall() {
+            if (!player || !ball || !gameRunning) return;
+            
+            const kickRange = 6.2;
+            const dist = player.position.distanceTo(ball.position);
+            
+            if (dist < kickRange) {
+                // Calculate kick direction from player's facing
+                const angle = player.rotation.y;
+                const kickDirX = Math.sin(angle);
+                const kickDirZ = Math.cos(angle);
+                
+                const kickPower = 4.2;
+                
+                ballVelocity.x = kickDirX * kickPower;
+                ballVelocity.z = kickDirZ * kickPower;
+                ballVelocity.y = 1.8; // nice lift
+                
+                // Add a bit of curve/random
+                ballVelocity.x += (Math.random() - 0.5) * 0.6;
+                
+                playKickSound(1.0);
+                
+                // Visual feedback - quick scale pulse on ball
+                const originalScale = ball.scale.x;
+                ball.scale.set(1.25, 1.25, 1.25);
+                setTimeout(() => {
+                    if (ball) ball.scale.set(originalScale, originalScale, originalScale);
+                }, 120);
+            }
+        }
+
+        function resetAfterGoal(scoredByPlayer) {
+            // Reset ball to center
+            ball.position.set(0, 1.15, 0);
+            ballVelocity.set(0, 0, 0);
+            
+            // Reset player positions
+            if (scoredByPlayer) {
+                // Player just scored - give them advantage
+                player.position.set(0, 0, -12);
+                aiPlayer.position.set(0, 0, 22);
+            } else {
+                player.position.set(0, 0, -22);
+                aiPlayer.position.set(0, 0, 12);
+            }
+            
+            player.rotation.y = scoredByPlayer ? 0 : Math.PI;
+            aiPlayer.rotation.y = scoredByPlayer ? Math.PI : 0;
+            
+            // Clear any residual velocity on players
+            if (player.userData.velocity) player.userData.velocity.set(0,0,0);
+            if (aiPlayer.userData.velocity) aiPlayer.userData.velocity.set(0,0,0);
+            
+            // Brief pause effect
+            setTimeout(() => {
+                if (gameRunning && ball) {
+                    // Small random kick to start play again
+                    if (Math.random() > 0.5) {
+                        ballVelocity.z = scoredByPlayer ? 1.8 : -1.8;
+                        ballVelocity.x = (Math.random() - 0.5) * 1.5;
+                    }
+                }
+            }, 650);
+        }
+
+        function updateCamera() {
+            if (!player || !camera) return;
+            
+            // Dynamic third-person follow camera
+            const behindDistance = 68;
+            const height = 46;
+            
+            // Calculate behind vector based on player rotation
+            const behind = new THREE.Vector3(0, 0, behindDistance);
+            behind.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
+            
+            const desiredPos = player.position.clone().add(behind);
+            desiredPos.y = height;
+            
+            // Smooth follow
+            camera.position.lerp(desiredPos, 0.065);
+            
+            // Look at player (slightly above)
+            const lookTarget = player.position.clone();
+            lookTarget.y += 6;
+            camera.lookAt(lookTarget);
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerHTML = 
+                `<span style="color:#1e90ff">${scorePlayer}</span> - <span style="color:#ff4500">${scoreAI}</span>`;
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(gameTime / 60);
+            const seconds = gameTime % 60;
+            const display = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            document.getElementById('timer').innerText = display;
+            
+            // Warning color when time low
+            const timerEl = document.getElementById('timer');
+            if (gameTime < 30) {
+                timerEl.style.color = '#ff4444';
+                timerEl.style.borderColor = '#ff4444';
+            } else if (gameTime < 60) {
+                timerEl.style.color = '#ffaa00';
+                timerEl.style.borderColor = '#ffaa00';
+            }
+        }
+
+        function showGoalMessage(text, color = '#ffff00') {
+            const msgEl = document.getElementById('message');
+            msgEl.innerHTML = text;
+            msgEl.style.color = color;
+            msgEl.style.borderColor = color;
+            msgEl.style.display = 'block';
+            msgEl.style.opacity = '1';
+            
+            setTimeout(() => {
+                if (msgEl) {
+                    msgEl.style.transition = 'opacity 0.6s ease';
+                    msgEl.style.opacity = '0';
+                    setTimeout(() => {
+                        if (msgEl) {
+                            msgEl.style.display = 'none';
+                            msgEl.style.transition = '';
+                            msgEl.style.opacity = '1';
+                        }
+                    }, 600);
+                }
+            }, 1600);
+        }
+
+        function showTemporaryMessage(text, duration = 1200) {
+            const msgEl = document.getElementById('message');
+            msgEl.innerHTML = text;
+            msgEl.style.color = '#0ff';
+            msgEl.style.borderColor = '#0ff';
+            msgEl.style.display = 'block';
+            
+            setTimeout(() => {
+                if (msgEl && msgEl.style.display === 'block') {
+                    msgEl.style.transition = 'opacity 0.4s';
+                    msgEl.style.opacity = '0';
+                    setTimeout(() => {
+                        if (msgEl) {
+                            msgEl.style.display = 'none';
+                            msgEl.style.opacity = '1';
+                            msgEl.style.transition = '';
+                        }
+                    }, 400);
+                }
+            }, duration);
+        }
+
+        function playKickSound(volume = 1.0) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.value = 95 + Math.random() * 40;
+                
+                filter.type = 'lowpass';
+                filter.frequency.value = 1200;
+                
+                gain.gain.value = 0.35 * volume;
+                
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start();
+                
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+                
+                setTimeout(() => {
+                    try { osc.stop(); } catch(e){}
+                }, 420);
+            } catch(e) {}
+        }
+
+        function playGoalSound(isAI = false) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                // Celebration sound - two tones
+                const notes = isAI ? [420, 380] : [620, 780];
+                
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        
+                        gain.gain.value = 0.4;
+                        
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        
+                        osc.start();
+                        
+                        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.9);
+                        
+                        setTimeout(() => {
+                            try { osc.stop(); } catch(e){}
+                        }, 950);
+                    }, idx * 180);
+                });
+            } catch(e) {}
+        }
+
+        function checkGameEnd() {
+            if (gameTime <= 0 && gameRunning) {
+                gameRunning = false;
+                
+                const finalScreen = document.getElementById('final-screen');
+                const title = document.getElementById('final-title');
+                const scoreEl = document.getElementById('final-score');
+                const resultEl = document.getElementById('final-result');
+                
+                scoreEl.innerHTML = `${scorePlayer} - ${scoreAI}`;
+                
+                if (scorePlayer > scoreAI) {
+                    title.innerText = "YOU WIN!";
+                    title.style.color = '#1e90ff';
+                    resultEl.innerHTML = "Great game! 🎉";
+                    resultEl.style.color = '#0ff';
+                } else if (scoreAI > scorePlayer) {
+                    title.innerText = "AI WINS";
+                    title.style.color = '#ff4500';
+                    resultEl.innerHTML = "Better luck next time!";
+                    resultEl.style.color = '#ff8800';
+                } else {
+                    title.innerText = "DRAW!";
+                    title.style.color = '#ffcc00';
+                    resultEl.innerHTML = "Well played!";
+                    resultEl.style.color = '#ffcc00';
+                }
+                
+                finalScreen.style.display = 'block';
+                
+                // Freeze ball
+                if (ballVelocity) ballVelocity.set(0, 0, 0);
+            }
+        }
+
+        function updateTimer() {
+            const now = Date.now();
+            if (now - lastTimerUpdate > 1000 && gameRunning) {
+                gameTime--;
+                lastTimerUpdate = now;
+                updateTimerDisplay();
+                checkGameEnd();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (gameRunning) {
+                updatePlayer();
+                updateAI();
+                updateBallPhysics();
+                updateTimer();
+            }
+            
+            updateCamera();
+            
+            // Gentle ball spin effect
+            if (ball) {
+                ball.rotation.y += ballVelocity.length() * 0.08;
+                ball.rotation.x += ballVelocity.z * 0.015;
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        function restartGame() {
+            // Full reset
+            location.reload();
+        }
+
+        // Boot the game
+        window.onload = function() {
+            init();
+        };
+        
+        // Easter egg: press "k" for big kick (debug)
+        document.addEventListener('keypress', function(e) {
+            if (e.key.toLowerCase() === 'k' && window.ball && window.ballVelocity) {
+                window.ballVelocity.z = -8;
+                window.ballVelocity.y = 3;
+            }
+        });
+    </script>
+</body>
+</html>
