@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>⚽ 3D Football - iPhone Edition</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Press Start 2P', system-ui, -apple-system, sans-serif;
+            color: white;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        .ui-panel {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            border: 4px solid #fff;
+            border-image: linear-gradient(#fff, #0ff) 1;
+            padding: 10px 16px;
+            pointer-events: auto;
+            box-shadow: 0 0 0 4px #000;
+        }
+        
+        #top-bar {
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 8px 20px;
+        }
+        
+        #score {
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px #0ff;
+        }
+        
+        #timer {
+            font-size: 18px;
+            background: #000;
+            padding: 5px 14px;
+            border: 3px solid #0ff;
+            color: #0ff;
+        }
+        
+        #message {
+            position: absolute;
+            top: 42%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+            text-shadow: 0 0 15px #ff0, 3px 3px 0 #000;
+            background: rgba(0,0,0,0.7);
+            padding: 15px 40px;
+            border: 5px solid #ff0;
+            display: none;
+            pointer-events: none;
+            z-index: 20;
+        }
+        
+        /* Mobile Touch Controls */
+        #touch-controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 120px;
+            pointer-events: none;
+            z-index: 30;
+        }
+        
+        #joystick-container {
+            position: absolute;
+            bottom: 15px;
+            left: 20px;
+            width: 110px;
+            height: 110px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 4px solid #0ff;
+            border-radius: 50%;
+            pointer-events: auto;
+            touch-action: none;
+        }
+        
+        #joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 48px;
+            height: 48px;
+            background: #fff;
+            border: 3px solid #0ff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.6);
+            transition: transform 0.05s ease;
+        }
+        
+        #kick-btn {
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            width: 95px;
+            height: 95px;
+            background: linear-gradient(#ff4500, #cc3300);
+            border: 5px solid #fff;
+            border-radius: 50%;
+            color: white;
+            font-family: 'Press Start 2P', sans-serif;
+            font-size: 16px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(255, 69, 0, 0.7);
+            pointer-events: auto;
+            touch-action: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        #kick-btn:active {
+            transform: scale(0.92);
+            background: #cc3300;
+        }
+        
+        #fullscreen-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #0ff;
+            color: #0ff;
+            padding: 6px 10px;
+            font-size: 12px;
+            pointer-events: auto;
+            border-radius: 4px;
+        }
+        
+        .mobile-instructions {
+            position: absolute;
+            bottom: 140px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            padding: 8px 16px;
+            font-size: 11px;
+            text-align: center;
+            border: 2px solid #0ff;
+            pointer-events: auto;
+            max-width: 90%;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="ui-overlay">
+            <!-- Top Bar -->
+            <div id="top-bar" class="ui-panel">
+                <div id="score" class="neon-text">0 - 0</div>
+                <div id="timer">3:00</div>
+            </div>
+            
+            <!-- Mobile Instructions -->
+            <div id="mobile-instructions" class="mobile-instructions">
+                <strong>LEFT:</strong> Move joystick &nbsp;&nbsp; <strong>RIGHT:</strong> Tap KICK button
+            </div>
+            
+            <!-- Touch Controls -->
+            <div id="touch-controls">
+                <!-- Virtual Joystick -->
+                <div id="joystick-container">
+                    <div id="joystick-knob"></div>
+                </div>
+                
+                <!-- Kick Button -->
+                <div id="kick-btn">KICK</div>
+            </div>
+            
+            <!-- Fullscreen -->
+            <button id="fullscreen-btn">FULLSCREEN</button>
+            
+            <!-- Goal Message -->
+            <div id="message"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script>
+        // ==================== 3D FOOTBALL - iPHONE OPTIMIZED ====================
+        let scene, camera, renderer;
+        let player, ball, aiPlayer;
+        let field, goalAI, goalPlayer;
+        let keys = {};
+        let ballVelocity = new THREE.Vector3();
+        let scorePlayer = 0;
+        let scoreAI = 0;
+        let gameTime = 180;
+        let lastTimerUpdate = Date.now();
+        let gameRunning = true;
+        let audioCtx;
+
+        // Touch / Mobile input
+        let touchMoveVector = { x: 0, z: 0 };
+        let isDraggingJoystick = false;
+        let joystickCenterX = 0, joystickCenterY = 0;
+
+        const FIELD_LENGTH = 120;
+        const FIELD_WIDTH = 70;
+        const HALF_LENGTH = FIELD_LENGTH / 2;
+        const HALF_WIDTH = FIELD_WIDTH / 2;
+
+        function init() {
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: false,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a3c6e);
+            scene.fog = new THREE.Fog(0x1a3c6e, 90, 280);
+
+            camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.5, 500);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+            scene.add(ambientLight);
+            const hemiLight = new THREE.HemisphereLight(0x88ccff, 0x334422, 0.6);
+            scene.add(hemiLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            dirLight.position.set(60, 120, 40);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // Field
+            const fieldGeo = new THREE.PlaneGeometry(FIELD_LENGTH, FIELD_WIDTH);
+            const fieldMat = new THREE.MeshLambertMaterial({ color: 0x2e8b57 });
+            field = new THREE.Mesh(fieldGeo, fieldMat);
+            field.rotation.x = -Math.PI / 2;
+            field.receiveShadow = true;
+            scene.add(field);
+
+            // Lines
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+            const boundaryPoints = [
+                new THREE.Vector3(-HALF_LENGTH, 0.1, -HALF_WIDTH),
+                new THREE.Vector3(HALF_LENGTH, 0.1, -HALF_WIDTH),
+                new THREE.Vector3(HALF_LENGTH, 0.1, HALF_WIDTH),
+                new THREE.Vector3(-HALF_LENGTH, 0.1, HALF_WIDTH),
+                new THREE.Vector3(-HALF_LENGTH, 0.1, -HALF_WIDTH)
+            ];
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(boundaryPoints), lineMat));
+
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0.1, -HALF_WIDTH), new THREE.Vector3(0, 0.1, HALF_WIDTH)
+            ]), lineMat));
+
+            const circlePoints = [];
+            for (let i = 0; i <= 32; i++) {
+                const a = (i / 32) * Math.PI * 2;
+                circlePoints.push(new THREE.Vector3(Math.sin(a) * 12, 0.1, Math.cos(a) * 12));
+            }
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(circlePoints), lineMat));
+
+            function createGoal(x, z, rotY) {
+                const group = new THREE.Group();
+                const postMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+                const goalWidth = 9, goalHeight = 3;
+                
+                const postGeo = new THREE.CylinderGeometry(0.4, 0.4, goalHeight, 6);
+                const leftPost = new THREE.Mesh(postGeo, postMat);
+                leftPost.position.set(-goalWidth/2, goalHeight/2, 0);
+                group.add(leftPost);
+                const rightPost = leftPost.clone();
+                rightPost.position.x = goalWidth/2;
+                group.add(rightPost);
+                
+                const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, goalWidth, 6), postMat);
+                crossbar.rotation.z = Math.PI/2;
+                crossbar.position.set(0, goalHeight, 0);
+                group.add(crossbar);
+                
+                group.position.set(x, 0, z);
+                group.rotation.y = rotY;
+                return group;
+            }
+            
+            goalAI = createGoal(0, HALF_WIDTH - 2, Math.PI);
+            scene.add(goalAI);
+            goalPlayer = createGoal(0, -HALF_WIDTH + 2, 0);
+            scene.add(goalPlayer);
+
+            function createPlayer(color, startPos) {
+                const group = new THREE.Group();
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1, 2.6, 6), new THREE.MeshLambertMaterial({ color }));
+                body.position.y = 1.5;
+                body.castShadow = true;
+                group.add(body);
+                
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 12), new THREE.MeshLambertMaterial({ color: 0xffd4a3 }));
+                head.position.y = 3.6;
+                head.castShadow = true;
+                group.add(head);
+                
+                group.position.copy(startPos);
+                return group;
+            }
+            
+            player = createPlayer(0x1e90ff, new THREE.Vector3(0, 0, -16));
+            scene.add(player);
+            
+            aiPlayer = createPlayer(0xff4500, new THREE.Vector3(0, 0, 16));
+            scene.add(aiPlayer);
+
+            ball = new THREE.Mesh(new THREE.SphereGeometry(1.1, 24, 24), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+            ball.position.set(0, 1.1, 0);
+            ball.castShadow = true;
+            scene.add(ball);
+
+            camera.position.set(0, 45, -65);
+            camera.lookAt(0, 5, 0);
+
+            setupKeyboardControls();
+            setupTouchControls();
+            setupMobileUI();
+
+            animate();
+            updateScore();
+            updateTimerDisplay();
+            
+            setTimeout(() => {
+                if (gameRunning) showTemporaryMessage("KICK OFF!", 1200);
+            }, 500);
+        }
+
+        function setupKeyboardControls() {
+            window.addEventListener('keydown', (e) => {
+                keys[e.key.toLowerCase()] = true;
+                if (e.key === ' ' && gameRunning) {
+                    e.preventDefault();
+                    kickBall();
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+        }
+
+        function setupTouchControls() {
+            const joystickContainer = document.getElementById('joystick-container');
+            const knob = document.getElementById('joystick-knob');
+            const kickBtn = document.getElementById('kick-btn');
+
+            joystickContainer.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                isDraggingJoystick = true;
+                const rect = joystickContainer.getBoundingClientRect();
+                joystickCenterX = rect.left + rect.width / 2;
+                joystickCenterY = rect.top + rect.height / 2;
+                updateJoystick(e.touches[0], knob);
+            });
+
+            joystickContainer.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (isDraggingJoystick) {
+                    updateJoystick(e.touches[0], knob);
+                }
+            });
+
+            joystickContainer.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                isDraggingJoystick = false;
+                touchMoveVector.x = 0;
+                touchMoveVector.z = 0;
+                knob.style.transform = 'translate(-50%, -50%)';
+            });
+
+            kickBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (gameRunning) kickBall();
+            });
+            
+            kickBtn.addEventListener('click', (e) => {
+                if (gameRunning) kickBall();
+            });
+
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                if (gameRunning && e.touches.length === 1) {
+                    const dist = player.position.distanceTo(ball.position);
+                    if (dist < 7) {
+                        kickBall();
+                    }
+                }
+            });
+        }
+
+        function updateJoystick(touch, knob) {
+            const dx = touch.clientX - joystickCenterX;
+            const dy = touch.clientY - joystickCenterY;
+            const distance = Math.min(Math.sqrt(dx*dx + dy*dy), 50);
+            const angle = Math.atan2(dy, dx);
+            
+            const knobX = Math.cos(angle) * distance;
+            const knobY = Math.sin(angle) * distance;
+            
+            knob.style.transform = `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+            
+            touchMoveVector.x = (dx / 50) * 1.1;
+            touchMoveVector.z = (dy / 50) * 1.1;
+        }
+
+        function setupMobileUI() {
+            document.getElementById('fullscreen-btn').addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen();
+                }
+            });
+
+            const instructions = document.getElementById('instructions');
+            if (instructions) instructions.style.display = 'none';
+            
+            document.getElementById('mobile-instructions').style.display = 'block';
+        }
+
+        function updatePlayerMovement() {
+            if (!gameRunning || !player) return;
+            
+            const speed = 0.9;
+            let moveX = 0;
+            let moveZ = 0;
+
+            if (keys['w'] || keys['arrowup']) moveZ -= speed;
+            if (keys['s'] || keys['arrowdown']) moveZ += speed;
+            if (keys['a'] || keys['arrowleft']) moveX -= speed;
+            if (keys['d'] || keys['arrowright']) moveX += speed;
+
+            if (isDraggingJoystick || (touchMoveVector.x !== 0 || touchMoveVector.z !== 0)) {
+                moveX = touchMoveVector.x * speed * 1.3;
+                moveZ = touchMoveVector.z * speed * 1.3;
+            }
+
+            if (moveX !== 0 || moveZ !== 0) {
+                player.position.x += moveX;
+                player.position.z += moveZ;
+                
+                const angle = Math.atan2(moveX, moveZ);
+                player.rotation.y = angle;
+            }
+
+            player.position.x = Math.max(-HALF_LENGTH + 2.5, Math.min(HALF_LENGTH - 2.5, player.position.x));
+            player.position.z = Math.max(-HALF_WIDTH + 2.5, Math.min(HALF_WIDTH - 2.5, player.position.z));
+            player.position.y = 0;
+        }
+
+        function updateAI() {
+            if (!gameRunning || !aiPlayer || !ball) return;
+            
+            const aiSpeed = 0.68;
+            const dx = ball.position.x - aiPlayer.position.x;
+            const dz = ball.position.z - aiPlayer.position.z;
+            const dist = Math.sqrt(dx*dx + dz*dz) || 1;
+            
+            if (dist > 2.2) {
+                aiPlayer.position.x += (dx / dist) * aiSpeed;
+                aiPlayer.position.z += (dz / dist) * aiSpeed;
+                aiPlayer.rotation.y = Math.atan2(dx, dz);
+            }
+            
+            aiPlayer.position.x = Math.max(-HALF_LENGTH + 2.5, Math.min(HALF_LENGTH - 2.5, aiPlayer.position.x));
+            aiPlayer.position.z = Math.max(-HALF_WIDTH + 2.5, Math.min(HALF_WIDTH - 2.5, aiPlayer.position.z));
+            aiPlayer.position.y = 0;
+            
+            if (dist < 5.5 && Math.random() < 0.03) {
+                const targetX = (Math.random() - 0.5) * 6;
+                const kdx = targetX - ball.position.x;
+                const kdz = -HALF_WIDTH + 4 - ball.position.z;
+                const kdist = Math.sqrt(kdx*kdx + kdz*kdz) || 1;
+                
+                ballVelocity.x = (kdx / kdist) * 3.6;
+                ballVelocity.z = (kdz / kdist) * 3.6;
+                ballVelocity.y = 1.4;
+            }
+        }
+
+        function updateBallPhysics() {
+            if (!ball || !gameRunning) return;
+            
+            ball.position.x += ballVelocity.x;
+            ball.position.z += ballVelocity.z;
+            ball.position.y += ballVelocity.y;
+            
+            ballVelocity.x *= 0.985;
+            ballVelocity.z *= 0.985;
+            ballVelocity.y -= 0.06;
+            
+            if (ball.position.y < 1.1) {
+                ball.position.y = 1.1;
+                if (ballVelocity.y < 0) ballVelocity.y = -ballVelocity.y * 0.6;
+            }
+            
+            const bounce = 0.8;
+            if (ball.position.x > HALF_LENGTH - 1.8) { ball.position.x = HALF_LENGTH - 1.8; ballVelocity.x *= -bounce; }
+            if (ball.position.x < -HALF_LENGTH + 1.8) { ball.position.x = -HALF_LENGTH + 1.8; ballVelocity.x *= -bounce; }
+            if (ball.position.z > HALF_WIDTH - 1.8) { ball.position.z = HALF_WIDTH - 1.8; ballVelocity.z *= -bounce; }
+            if (ball.position.z < -HALF_WIDTH + 1.8) { ball.position.z = -HALF_WIDTH + 1.8; ballVelocity.z *= -bounce; }
+            
+            const pDist = player.position.distanceTo(ball.position);
+            if (pDist < 3.2) {
+                const push = ball.position.clone().sub(player.position).normalize();
+                ballVelocity.add(push.multiplyScalar(1.6));
+                if (ballVelocity.y < 0.4) ballVelocity.y = 0.5;
+            }
+            
+            const aiDist = aiPlayer.position.distanceTo(ball.position);
+            if (aiDist < 3.2) {
+                const push = ball.position.clone().sub(aiPlayer.position).normalize();
+                ballVelocity.add(push.multiplyScalar(1.4));
+            }
+            
+            checkGoals();
+        }
+
+        function checkGoals() {
+            const goalDepth = 4;
+            
+            if (ball.position.z > HALF_WIDTH - goalDepth && Math.abs(ball.position.x) < 5 && ball.position.y < 4.5) {
+                scorePlayer++;
+                updateScore();
+                showGoalMessage("GOAL! YOU SCORED!", "#1e90ff");
+                playGoalSound();
+                resetAfterGoal(true);
+            }
+            
+            if (ball.position.z < -HALF_WIDTH + goalDepth && Math.abs(ball.position.x) < 5 && ball.position.y < 4.5) {
+                scoreAI++;
+                updateScore();
+                showGoalMessage("AI SCORED!", "#ff4500");
+                playGoalSound(true);
+                resetAfterGoal(false);
+            }
+        }
+
+        function kickBall() {
+            if (!player || !ball || !gameRunning) return;
+            
+            const dist = player.position.distanceTo(ball.position);
+            if (dist < 6) {
+                const angle = player.rotation.y;
+                const kickDirX = Math.sin(angle);
+                const kickDirZ = Math.cos(angle);
+                
+                ballVelocity.x = kickDirX * 4.1;
+                ballVelocity.z = kickDirZ * 4.1;
+                ballVelocity.y = 1.7;
+                
+                playKickSound();
+                
+                const orig = ball.scale.x;
+                ball.scale.set(1.3, 1.3, 1.3);
+                setTimeout(() => { if (ball) ball.scale.set(orig, orig, orig); }, 100);
+            }
+        }
+
+        function resetAfterGoal(scoredByPlayer) {
+            ball.position.set(0, 1.1, 0);
+            ballVelocity.set(0, 0, 0);
+            
+            if (scoredByPlayer) {
+                player.position.set(0, 0, -10);
+                aiPlayer.position.set(0, 0, 18);
+            } else {
+                player.position.set(0, 0, -18);
+                aiPlayer.position.set(0, 0, 10);
+            }
+        }
+
+        function updateCamera() {
+            if (!player || !camera) return;
+            
+            const behind = new THREE.Vector3(0, 0, 62);
+            behind.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.rotation.y);
+            
+            const desired = player.position.clone().add(behind);
+            desired.y = 44;
+            
+            camera.position.lerp(desired, 0.08);
+            
+            const lookTarget = player.position.clone();
+            lookTarget.y += 5;
+            camera.lookAt(lookTarget);
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerHTML = 
+                `<span style="color:#1e90ff">${scorePlayer}</span> - <span style="color:#ff4500">${scoreAI}</span>`;
+        }
+
+        function updateTimerDisplay() {
+            const min = Math.floor(gameTime / 60);
+            const sec = gameTime % 60;
+            document.getElementById('timer').innerText = `${min}:${sec.toString().padStart(2,'0')}`;
+        }
+
+        function showGoalMessage(text, color) {
+            const msg = document.getElementById('message');
+            msg.innerHTML = text;
+            msg.style.color = color;
+            msg.style.borderColor = color;
+            msg.style.display = 'block';
+            
+            setTimeout(() => {
+                msg.style.transition = 'opacity 0.5s';
+                msg.style.opacity = '0';
+                setTimeout(() => {
+                    msg.style.display = 'none';
+                    msg.style.opacity = '1';
+                    msg.style.transition = '';
+                }, 500);
+            }, 1400);
+        }
+
+        function showTemporaryMessage(text, duration) {
+            const msg = document.getElementById('message');
+            msg.innerHTML = text;
+            msg.style.color = '#0ff';
+            msg.style.borderColor = '#0ff';
+            msg.style.display = 'block';
+            setTimeout(() => { if (msg) msg.style.display = 'none'; }, duration);
+        }
+
+        function playKickSound() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 110;
+                gain.gain.value = 0.3;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+                setTimeout(() => osc.stop(), 400);
+            } catch(e){}
+        }
+
+        function playGoalSound(isAI = false) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const notes = isAI ? [400, 360] : [620, 780];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.value = 0.35;
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start();
+                        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
+                        setTimeout(() => osc.stop(), 900);
+                    }, i * 160);
+                });
+            } catch(e){}
+        }
+
+        function checkGameEnd() {
+            if (gameTime <= 0 && gameRunning) {
+                gameRunning = false;
+                const msg = document.getElementById('message');
+                let result = "DRAW!";
+                if (scorePlayer > scoreAI) result = "YOU WIN!";
+                else if (scoreAI > scorePlayer) result = "AI WINS!";
+                
+                msg.innerHTML = `TIME'S UP!<br>${scorePlayer} - ${scoreAI}<br>${result}`;
+                msg.style.color = '#0ff';
+                msg.style.borderColor = '#0ff';
+                msg.style.display = 'block';
+                if (ballVelocity) ballVelocity.set(0,0,0);
+            }
+        }
+
+        function updateTimer() {
+            const now = Date.now();
+            if (now - lastTimerUpdate > 1000 && gameRunning) {
+                gameTime--;
+                lastTimerUpdate = now;
+                updateTimerDisplay();
+                checkGameEnd();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (gameRunning) {
+                updatePlayerMovement();
+                updateAI();
+                updateBallPhysics();
+                updateTimer();
+            }
+            
+            updateCamera();
+            
+            if (ball) {
+                ball.rotation.y += ballVelocity.length() * 0.07;
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function() {
+            init();
+            if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                document.getElementById('mobile-instructions').style.display = 'block';
+            }
+        };
+        
+        document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
+    </script>
+</body>
+</html>
